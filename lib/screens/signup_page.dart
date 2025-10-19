@@ -22,8 +22,7 @@ class SignupPage extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomLeft,
             colors: [
-              Colors.purple[400]!,
-              Colors.blue[400]!,
+              Color(0xFF4A90E2), Color(0xFF6BCB77)
             ],
           ),
         ),
@@ -39,6 +38,26 @@ class SignupPage extends StatelessWidget {
                   duration: const Duration(milliseconds: 1000),
                   child: Column(
                     children: [
+                      Container(
+                        height: 120,
+                        width: 120,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(60),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.medical_services_outlined,
+                          size: 60,
+                          color: Colors.blue[600],
+                        ),
+                      ),
                       Text(
                         'Create Account',
                         style: GoogleFonts.poppins(
@@ -242,7 +261,7 @@ class SignupPage extends StatelessWidget {
                                   : () => controller.handleSignup(context),
 
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.purple[600],
+                                backgroundColor: Colors.blue[600],
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
@@ -326,7 +345,7 @@ class SignupPage extends StatelessWidget {
       labelText: label,
       prefixIcon: Icon(
         icon,
-        color: Colors.purple[600],
+        color: Colors.blue[600],
       ),
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(
@@ -338,7 +357,7 @@ class SignupPage extends StatelessWidget {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(
-          color: Colors.purple[600]!,
+          color: Colors.blue[600]!,
           width: 2,
         ),
       ),

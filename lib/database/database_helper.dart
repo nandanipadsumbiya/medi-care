@@ -3,6 +3,7 @@ import 'package:path/path.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
 import '../models/medicine_model.dart';
+import '../models/feedback_model.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -22,8 +23,9 @@ class DatabaseHelper {
     String path = join(await getDatabasesPath(), 'medicine_reminder.db');
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createTables,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -67,6 +69,40 @@ class DatabaseHelper {
         FOREIGN KEY (medicine_id) REFERENCES medicines (id)
       )
     ''');
+
+    await db.execute('''
+      CREATE TABLE feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        feedback_type TEXT NOT NULL,
+        message TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        is_resolved INTEGER DEFAULT 0,
+        FOREIGN KEY (user_id) REFERENCES users (id)
+      )
+    ''');
+  }
+
+  // Handle database upgrades
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Add feedback table
+      await db.execute('''
+        CREATE TABLE feedback (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER,
+          name TEXT NOT NULL,
+          email TEXT NOT NULL,
+          feedback_type TEXT NOT NULL,
+          message TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          is_resolved INTEGER DEFAULT 0,
+          FOREIGN KEY (user_id) REFERENCES users (id)
+        )
+      ''');
+    }
   }
 
   // Hash password
@@ -196,13 +232,14 @@ class DatabaseHelper {
   }
 
   // Medicine operations
-  
+
   // Add medicine
   Future<int> addMedicine(MedicineModel medicine) async {
     final db = await database;
-    return await db.insert('medicines', medicine.toMap());
+    // return await db.insert('medicines', medicine.toMap());
+    int id = await db.insert('medicines', medicine.toMap());
+    return id;
   }
-
   // Get all medicines for a user
   Future<List<MedicineModel>> getMedicinesByUserId(int userId) async {
     final db = await database;
@@ -212,7 +249,7 @@ class DatabaseHelper {
       whereArgs: [userId],
       orderBy: 'created_at DESC',
     );
-    
+
     return result.map((map) => MedicineModel.fromMap(map)).toList();
   }
 
@@ -224,7 +261,7 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [medicineId],
     );
-    
+
     return result.isNotEmpty ? MedicineModel.fromMap(result.first) : null;
   }
 
@@ -237,7 +274,7 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [medicine.id],
     );
-    
+
     return result > 0;
   }
 
@@ -249,24 +286,183 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [medicineId],
     );
-    
+
     return result > 0;
   }
 
   // Get today's medicines for a user
+  // Future<List<MedicineModel>> getTodaysMedicines(int userId) async {
+  //   final db = await database;
+  //   final today = DateTime.now();
+  //   final todayString = today.toIso8601String().substring(0, 10);
+  //
+  //   final result = await db.query(
+  //     'medicines',
+  //     where: 'user_id = ? AND start_date <= ? AND (end_date IS NULL OR end_date >= ?)',
+  //     whereArgs: [userId, todayString, todayString],
+  //     orderBy: 'created_at DESC',
+  //   );
+  //
+  //   return result.map((map) => MedicineModel.fromMap(map)).toList();
+  // }
   Future<List<MedicineModel>> getTodaysMedicines(int userId) async {
     final db = await database;
-    final today = DateTime.now();
-    final todayString = today.toIso8601String().substring(0, 10);
-    
+
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day).toIso8601String();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59).toIso8601String();
+
+    // Get medicines that are active today:
+    // 1. start_date <= today 
+    // 2. end_date >= today OR end_date is NULL (no end date)
     final result = await db.query(
       'medicines',
-      where: 'user_id = ? AND start_date <= ? AND (end_date IS NULL OR end_date >= ?)',
-      whereArgs: [userId, todayString, todayString],
+      where: '''user_id = ? 
+                AND start_date <= ? 
+                AND (end_date >= ? OR end_date IS NULL)''',
+      whereArgs: [userId, todayEnd, todayStart],
+      orderBy: 'start_date ASC',
+    );
+
+    return result.map((map) => MedicineModel.fromMap(map)).toList();
+  }
+
+
+  Future<List<MedicineModel>> getAllMedicines(int userId) async {
+    final db = await database;
+    final res = await db.query('medicines', orderBy: 'start_date ASC');
+    return res.map((e) => MedicineModel.fromMap(e)).toList();
+  }
+
+  Future<List<MedicineModel>> getMedicinesByDate(DateTime date) async {
+    final db = await database;
+    final start = DateTime(date.year, date.month, date.day);
+    final end = DateTime(date.year, date.month, date.day, 23, 59, 59);
+    final res = await db.query(
+      'medicines',
+      where: 'start_date BETWEEN ? AND ?',
+      whereArgs: [start.toIso8601String(), end.toIso8601String()],
+      orderBy: 'start_date ASC',
+    );
+    return res.map((e) => MedicineModel.fromMap(e)).toList();
+  }
+
+
+  // ==================== FEEDBACK OPERATIONS ====================
+
+  // Add feedback
+  Future<int> addFeedback(FeedbackModel feedback) async {
+    final db = await database;
+    return await db.insert('feedback', feedback.toMap());
+  }
+
+  // Get all feedback
+  Future<List<FeedbackModel>> getAllFeedback() async {
+    final db = await database;
+    final result = await db.query(
+      'feedback',
       orderBy: 'created_at DESC',
     );
+    return result.map((map) => FeedbackModel.fromMap(map)).toList();
+  }
+
+  // Get feedback by user ID
+  Future<List<FeedbackModel>> getFeedbackByUser(int userId) async {
+    final db = await database;
+    final result = await db.query(
+      'feedback',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((map) => FeedbackModel.fromMap(map)).toList();
+  }
+
+  // Get feedback by type
+  Future<List<FeedbackModel>> getFeedbackByType(String type) async {
+    final db = await database;
+    final result = await db.query(
+      'feedback',
+      where: 'feedback_type = ?',
+      whereArgs: [type],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((map) => FeedbackModel.fromMap(map)).toList();
+  }
+
+  // Get feedback by status
+  Future<List<FeedbackModel>> getFeedbackByStatus(bool isResolved) async {
+    final db = await database;
+    final result = await db.query(
+      'feedback',
+      where: 'is_resolved = ?',
+      whereArgs: [isResolved ? 1 : 0],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((map) => FeedbackModel.fromMap(map)).toList();
+  }
+
+  // Update feedback status
+  Future<bool> updateFeedbackStatus(int feedbackId, bool isResolved) async {
+    final db = await database;
+    final result = await db.update(
+      'feedback',
+      {'is_resolved': isResolved ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [feedbackId],
+    );
+    return result > 0;
+  }
+
+  // Delete feedback
+  Future<bool> deleteFeedback(int feedbackId) async {
+    final db = await database;
+    final result = await db.delete(
+      'feedback',
+      where: 'id = ?',
+      whereArgs: [feedbackId],
+    );
+    return result > 0;
+  }
+
+  // Get feedback statistics
+  Future<Map<String, dynamic>> getFeedbackStats() async {
+    final db = await database;
     
-    return result.map((map) => MedicineModel.fromMap(map)).toList();
+    final totalResult = await db.rawQuery('SELECT COUNT(*) as count FROM feedback');
+    final totalCount = totalResult.first['count'] as int;
+    
+    final resolvedResult = await db.rawQuery('SELECT COUNT(*) as count FROM feedback WHERE is_resolved = 1');
+    final resolvedCount = resolvedResult.first['count'] as int;
+    
+    final pendingCount = totalCount - resolvedCount;
+    
+    // Get feedback by type counts
+    final typeResult = await db.rawQuery('''
+      SELECT feedback_type, COUNT(*) as count 
+      FROM feedback 
+      GROUP BY feedback_type 
+      ORDER BY count DESC
+    ''');
+    
+    return {
+      'total': totalCount,
+      'resolved': resolvedCount,
+      'pending': pendingCount,
+      'byType': typeResult,
+    };
+  }
+
+  // Search feedback
+  Future<List<FeedbackModel>> searchFeedback(String query) async {
+    final db = await database;
+    final result = await db.query(
+      'feedback',
+      where: 'name LIKE ? OR email LIKE ? OR message LIKE ?',
+      whereArgs: ['%$query%', '%$query%', '%$query%'],
+      orderBy: 'created_at DESC',
+    );
+    return result.map((map) => FeedbackModel.fromMap(map)).toList();
   }
 
   // Close database

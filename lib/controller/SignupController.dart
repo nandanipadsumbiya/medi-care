@@ -1,10 +1,8 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
 import '../database/database_helper.dart';
 import '../models/user_model.dart';
-import '../screens/home_page.dart';
+import '../screens/main_screen.dart';
 
 class SignupController extends GetxController {
   final formKey = GlobalKey<FormState>();
@@ -55,11 +53,7 @@ class SignupController extends GetxController {
 
       // Create UserModel from the result
       UserModel user = UserModel.fromMap(result['user']);
-      Get.offAll(() => HomePage(user: user));
-
-
-      // Navigate to home page
-      Get.offAll(() => HomePage(user: user));
+      Get.offAll(() => MainScreen(user: user));
     } else {
       Get.snackbar("Error", result['message'],
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red, colorText: Colors.white);

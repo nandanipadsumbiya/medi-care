@@ -1,12 +1,31 @@
 import 'package:flutter/material.dart';
-
-import 'dart:io';
-import 'screens/login_page.dart';
 import 'package:get/get.dart';
+import 'screens/login_page.dart';
+import 'config/app_routes.dart';
+import 'services/notification_service.dart';
+import 'services/clock_reminder_service.dart';
+import 'controller/notification_controller.dart';
+import 'controller/main_controller.dart';
+import 'utils/notification_debug.dart';
 
 void main() async {
-
-
+  // Ensure Flutter binding is initialized
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize core controllers and services globally
+  Get.put(MainController(), permanent: true);
+  Get.put(NotificationService());
+  Get.put(NotificationController());
+  Get.put(ClockReminderService()); // Real-time clock-based reminders
+  
+  // Run notification diagnostics (in debug mode)
+  try {
+    await Future.delayed(const Duration(milliseconds: 1000)); // Wait for services to initialize
+    await NotificationDebugHelper.runDiagnostics();
+  } catch (e) {
+    print('🔍 Diagnostics skipped: $e');
+  }
+  
   runApp(const MyApp());
 }
 
@@ -18,6 +37,8 @@ class MyApp extends StatelessWidget {
     return GetMaterialApp(
       title: 'MediCare - Medicine Reminder',
       debugShowCheckedModeBanner: false,
+      initialRoute: AppRoutes.login,
+      getPages: AppRoutes.routes,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: Colors.blue,
@@ -54,7 +75,7 @@ class MyApp extends StatelessWidget {
           fillColor: Colors.grey[50],
         ),
       ),
-      home: const LoginPage(),
+      home: LoginPage(),
     );
   }
 }
